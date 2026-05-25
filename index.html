@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="theme-color" content="#6abf3c"/>
+<title>telebirr</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:#eee;font-family:'Segoe UI',Arial,sans-serif;-webkit-tap-highlight-color:transparent;}
+@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes splashFade{0%{opacity:1}80%{opacity:1}100%{opacity:0}}
+input:focus{outline:none;}
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none}
+::-webkit-scrollbar{width:0;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect,useRef}=React;
+
+// ── COLORS (exact telebirr) ──────────────────────────
+const GREEN="#6abf3c";
+const DARK_GREEN="#4e9e28";
+const BLUE="#1a73e8";
+const ORANGE="#f5a623";
+const RED="#e53935";
+const GRAY="#f5f5f5";
+const TEXT="#1a1a1a";
+
+// ── HELPERS ──────────────────────────────────────────
+function txRef(){const c="ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";let r="";for(let i=0;i<10;i++)r+=c[Math.floor(Math.random()*c.length)];return r;}
+function nowStr(){const d=new Date(),p=n=>String(n).padStart(2,"0");return d.getFullYear()+"/"+p(d.getMonth()+1)+"/"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds());}
+
+const MOCK_TX=[
+  {id:1,date:"May 24",time:"09:30",description:"Received from Abdukerim",amount:"+5,000",type:"credit"},
+  {id:2,date:"May 23",time:"14:15",description:"Sent to Selam",amount:"-1,200",type:"debit"},
+  {id:3,date:"May 23",time:"10:45",description:"Electricity Payment",amount:"-850",type:"debit"},
+  {id:4,date:"May 22",time:"16:20",description:"Received from Mesfin",amount:"+12,000",type:"credit"},
+  {id:5,date:"May 22",time:"08:00",description:"Water Bill",amount:"-620",type:"debit"},
+  {id:6,date:"May 21",time:"19:30",description:"Sent to Helen",amount:"-3,500",type:"debit"},
+  {id:7,date:"May 21",time:"12:00",description:"Received from Yohannes",amount:"+2,800",type:"credit"},
+  {id:8,date:"May 20",time:"11:15",description:"Internet Payment",amount:"-1,500",type:"debit"},
+];
+
+// ── SPLASH ────────────────────────────────────────────
+function SplashScreen(){
+  return(
+    <div style={{
+      position:"fixed",inset:0,zIndex:9999,
+      background:"radial-gradient(ellipse at center, #c5e86b 0%, #7dc83a 40%, #5aad28 100%)",
+      display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",
+      animation:"splashFade 2.5s ease forwards",
+    }}>
+      {/* circle pattern overlay */}
+      <div style={{position:"absolute",inset:0,opacity:0.18,backgroundImage:"radial-gradient(circle, #4a9e20 1px, transparent 1px)",backgroundSize:"48px 48px"}}/>
+      {/* Logo */}
+      <div style={{textAlign:"center",animation:"fadeIn 0.6s ease"}}>
+        {/* telebirr icon: stylized T+bird */}
+        <svg width="120" height="100" viewBox="0 0 120 100" style={{display:"block",margin:"0 auto 16px"}}>
+          {/* Bird/plane shape */}
+          <polygon points="10,50 55,20 100,50 55,40" fill={BLUE}/>
+          <polygon points="10,50 55,55 100,50 55,65" fill={BLUE} opacity="0.7"/>
+          {/* Spiral */}
+          <circle cx="38" cy="65" r="14" fill="none" stroke={BLUE} strokeWidth="5"/>
+          <circle cx="38" cy="65" r="6" fill={BLUE}/>
+          {/* Vertical bar */}
+          <rect x="55" y="18" width="8" height="50" rx="4" fill={BLUE}/>
+        </svg>
+        <div style={{fontSize:28,fontWeight:900,color:BLUE,letterSpacing:1}}>
+          <span style={{fontFamily:"serif"}}>ቴሌብር</span>
+        </div>
+        <div style={{fontSize:26,fontWeight:900,letterSpacing:1,marginTop:2}}>
+          <span style={{color:BLUE,fontWeight:700}}>telebirr</span>
+        </div>
+        <div style={{fontSize:22,fontWeight:700,marginTop:10}}>
+          <span style={{color:BLUE}}>Super</span>
+          <span style={{color:ORANGE}}>App</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── TOP BAR (ethio telecom + telebirr logos) ─────────
+function TopBar({white=false}){
+  const bg=white?"#fff":"#fff";
+  return(
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"10px 14px",background:bg,borderBottom:"1px solid #eee"}}>
+      {/* Ethio Telecom */}
+      <div style={{display:"flex",alignItems:"center",gap:6}}>
+        <svg width="36" height="36" viewBox="0 0 36 36">
+          <defs>
+            <linearGradient id="etg" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#4caf50"/>
+              <stop offset="100%" stopColor="#1565c0"/>
+            </linearGradient>
+          </defs>
+          <circle cx="18" cy="18" r="17" fill="url(#etg)"/>
+          <path d="M18 4C10 4 4 10 4 18C4 26 10 32 18 32C26 32 32 26 32 18C32 10 26 4 18 4Z" fill="none" stroke="#fff" strokeWidth="1"/>
+          <path d="M10 14 Q18 8 26 14 Q18 24 10 14Z" fill="#fff" opacity="0.9"/>
+          <path d="M10 22 Q18 28 26 22" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round"/>
+        </svg>
+        <div>
+          <div style={{fontSize:11,fontWeight:800,color:"#1a1a1a",lineHeight:1.1}}>ethio telecom</div>
+          <div style={{fontSize:7.5,color:"#888",letterSpacing:0.3}}>ፋይዩ ቴሌኮም</div>
+        </div>
+      </div>
+      {/* Telebirr logo */}
+      <div style={{display:"flex",alignItems:"center",gap:5}}>
+        <svg width="30" height="30" viewBox="0 0 30 30">
+          <circle cx="15" cy="15" r="15" fill="none"/>
+          <polygon points="2,15 14,6 28,15 14,13" fill={BLUE}/>
+          <polygon points="2,15 14,17 28,15 14,22" fill={BLUE} opacity="0.6"/>
+          <circle cx="8" cy="22" r="5" fill="none" stroke={BLUE} strokeWidth="2.5"/>
+          <circle cx="8" cy="22" r="2" fill={BLUE}/>
+          <rect x="14" y="5" width="3.5" height="18" rx="1.5" fill={BLUE}/>
+        </svg>
+        <div>
+          <div style={{fontSize:10,fontWeight:900,color:BLUE,lineHeight:1}}>ቴሌብር</div>
+          <div style={{fontSize:13,fontWeight:900,color:ORANGE,letterSpacing:-0.5,lineHeight:1.1}}>telebirr</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Spinner(){return <span style={{width:16,height:16,border:"2.5px solid rgba(255,255,255,0.4)",borderTopColor:"#fff",borderRadius:"50%",display:"inline-block",animation:"spin 0.7s linear infinite",flexShrink:0}}/>;}
+
+// ── LOGIN ─────────────────────────────────────────────
+function LoginScreen({onLogin}){
+  const [phone,setPhone]=useState("");
+  const [step,setStep]=useState("phone");
+  const [otp,setOtp]=useState("");
+  const [loading,setLoading]=useState(false);
+  const [failed,setFailed]=useState(0);
+  const [locked,setLocked]=useState(false);
+  const [lockSec,setLockSec]=useState(0);
+
+  useEffect(()=>{setPhone("");setStep("phone");setOtp("");setLoading(false);setFailed(0);setLocked(false);},[]);
+
+  function sendOtp(){if(phone.replace(/\s/g,"").length<9)return;setLoading(true);setTimeout(()=>{setLoading(false);setStep("otp");},1200);}
+  function verifyOtp(){
+    if(locked||otp.length<6)return;
+    if(otp==="123456"){setFailed(0);setStep("bio");}
+    else{
+      const n=failed+1;setFailed(n);
+      if(n>=3){setLocked(true);let t=30;setLockSec(t);const iv=setInterval(()=>{t--;setLockSec(t);if(t<=0){clearInterval(iv);setLocked(false);setFailed(0);setOtp("");}},1000);}
+      else alert("Incorrect code! Attempts left: "+(3-n));
+    }
+  }
+  function biometric(){setLoading(true);setTimeout(()=>{setLoading(false);onLogin();},1400);}
+
+  if(locked)return(
+    <div style={{minHeight:"100vh",background:GRAY,display:"flex",alignItems:"center",justifyContent:"center"}}>
+      <div style={{background:"#fff",borderRadius:20,padding:36,textAlign:"center",boxShadow:"0 4px 20px rgba(0,0,0,0.1)",margin:24}}>
+        <div style={{fontSize:52}}>🔒</div>
+        <div style={{color:RED,fontWeight:800,fontSize:18,marginTop:12}}>Account Locked</div>
+        <div style={{fontSize:13,color:"#555",marginTop:6}}>Too many incorrect attempts</div>
+        <div style={{fontSize:34,fontWeight:900,color:RED,marginTop:10}}>{lockSec}s</div>
+      </div>
+    </div>
+  );
+
+  return(
+    <div style={{minHeight:"100vh",background:"#f0f5eb",display:"flex",flexDirection:"column",position:"relative",overflow:"hidden"}}>
+      {/* wave bg */}
+      <svg style={{position:"absolute",bottom:0,left:0,opacity:0.08,pointerEvents:"none"}} width="400" height="300" viewBox="0 0 400 300">
+        <path d="M0 200 Q100 150 200 200 Q300 250 400 200 L400 300 L0 300Z" fill={GREEN}/>
+        <path d="M0 240 Q100 200 200 240 Q300 280 400 240 L400 300 L0 300Z" fill={GREEN}/>
+      </svg>
+
+      <TopBar/>
+      <div style={{textAlign:"right",padding:"8px 18px"}}>
+        <span style={{fontSize:13,fontWeight:600,color:TEXT}}>English ▾</span>
+      </div>
+
+      <div style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"10px 24px 40px"}}>
+        {step==="phone"&&<>
+          <div style={{fontSize:20,fontWeight:800,color:BLUE,textAlign:"center",marginBottom:4}}>Welcome to telebirr SuperApp!</div>
+          <div style={{fontSize:15,fontWeight:600,color:BLUE,marginBottom:28}}>All-in-One</div>
+        </>}
+
+        <div style={{width:"100%",background:"#fff",borderRadius:4,padding:"28px 20px",boxShadow:"0 2px 12px rgba(0,0,0,0.08)"}}>
+          {step==="phone"&&<>
+            <div style={{fontSize:26,fontWeight:900,textAlign:"center",color:TEXT,marginBottom:6}}>Login</div>
+            <div style={{width:44,height:3,background:GREEN,borderRadius:2,margin:"0 auto 24px"}}/>
+            <div style={{fontSize:13,color:"#888",marginBottom:6}}>Mobile Number</div>
+            <div style={{display:"flex",alignItems:"center",background:"#f5f5f5",borderRadius:4,padding:"12px 14px",marginBottom:22,border:"1px solid #e0e0e0"}}>
+              <span style={{fontWeight:700,color:TEXT,marginRight:10,fontSize:15}}>+251</span>
+              <div style={{width:1,height:20,background:"#ccc",marginRight:10}}/>
+              <input value={phone} onChange={e=>setPhone(e.target.value)} type="tel" placeholder="9XXXXXXXX"
+                style={{border:"none",background:"transparent",flex:1,fontSize:16,color:TEXT,fontWeight:500}}/>
+            </div>
+            <button onClick={sendOtp} style={{width:"100%",padding:"14px",borderRadius:6,border:"none",background:BLUE,color:"#fff",fontSize:16,fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:10}}>
+              {loading?<><Spinner/> Sending...</>:"Next"}
+            </button>
+            <div style={{textAlign:"center",marginTop:18,fontSize:13,color:"#888"}}>
+              Don't have an account?{" "}<span style={{color:GREEN,fontWeight:700}}>Create New Account</span>
+            </div>
+            <div style={{display:"flex",justifyContent:"center",gap:40,marginTop:14}}>
+              <span style={{color:GREEN,fontWeight:700,fontSize:13}}>teleHub</span>
+              <span style={{color:GREEN,fontWeight:700,fontSize:13}}>Help</span>
+            </div>
+          </>}
+
+          {step==="otp"&&<>
+            <button onClick={()=>setStep("phone")} style={{background:"none",border:"none",color:GREEN,fontWeight:700,cursor:"pointer",marginBottom:12,padding:0,fontSize:13}}>← Back</button>
+            <div style={{fontSize:22,fontWeight:900,textAlign:"center",color:TEXT,marginBottom:4}}>Enter OTP</div>
+            <div style={{width:40,height:3,background:GREEN,borderRadius:2,margin:"0 auto 16px"}}/>
+            <div style={{fontSize:12,color:"#888",textAlign:"center",marginBottom:18}}>
+              Code sent to +251{phone}<br/>
+              <span style={{color:ORANGE,fontWeight:700}}>(Demo: 123456)</span>
+            </div>
+            <input value={otp} onChange={e=>setOtp(e.target.value.slice(0,6))} type="number" placeholder="000000"
+              style={{width:"100%",padding:"14px",borderRadius:4,border:"1px solid #ddd",fontSize:30,textAlign:"center",letterSpacing:8,marginBottom:18,color:TEXT,fontWeight:700}}/>
+            <button onClick={verifyOtp} style={{width:"100%",padding:14,borderRadius:6,border:"none",background:otp.length===6?GREEN:"#ccc",color:"#fff",fontSize:16,fontWeight:700,cursor:"pointer"}}>Verify</button>
+            <div style={{textAlign:"center",marginTop:14}}>
+              <span style={{color:BLUE,fontSize:13}}>Didn't receive code? Resend</span>
+            </div>
+          </>}
+
+          {step==="bio"&&<>
+            <div style={{fontSize:22,fontWeight:900,textAlign:"center",color:TEXT,marginBottom:4}}>Verify Identity</div>
+            <div style={{width:40,height:3,background:GREEN,borderRadius:2,margin:"0 auto 20px"}}/>
+            <div style={{textAlign:"center",marginBottom:24}}>
+              <div style={{width:88,height:88,borderRadius:"50%",background:"#e8f5e9",display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 14px",border:`3px solid ${GREEN}`}}>
+                <span style={{fontSize:46}}>👆</span>
+              </div>
+              <div style={{fontSize:14,color:"#555",fontWeight:600}}>Place your finger on the sensor</div>
+              <div style={{fontSize:12,color:"#aaa",marginTop:4}}>or use Face ID</div>
+            </div>
+            <button onClick={biometric} style={{width:"100%",padding:14,borderRadius:6,border:"none",background:loading?"#aaa":GREEN,color:"#fff",fontSize:16,fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:10}}>
+              {loading?<><Spinner/> Verifying...</>:"👆 Fingerprint / Face ID"}
+            </button>
+          </>}
+        </div>
+      </div>
+
+      <div style={{textAlign:"center",paddingBottom:20,fontSize:11,color:"#aaa"}}>
+        <div style={{color:GREEN,marginBottom:4}}>Terms and Conditions</div>
+        @2026 Ethio telecom. All rights reserved 1.2.9 version
+      </div>
+    </div>
+  );
+}
+
+// ── HOME ──────────────────────────────────────────────
+const SERVICES=[
+  {icon:"💸",label:"Send Money",         action:"send"},
+  {icon:"🏧",label:"Cash In/Out",        action:"agent"},
+  {icon:"📱",label:"Airtime/Buy\nPackage",action:"airtime",badge:"Up to 35%"},
+  {icon:null, label:"Zemen\nGEBEYA",     action:"gebeya",img:true},
+  {icon:"🏦",label:"Financial\nService With Dashen",action:"bank"},
+  {icon:"🏛️",label:"Financial\nService With CBE",  action:"bank"},
+  {icon:"💳",label:"Financial\nService with Siinqee",action:"bank"},
+  {icon:"🏢",label:"Transfer to\nBank", action:"bank"},
+];
+
+const NOTIFS=[
+  {title:"You won a prize!",message:"5,000 ETB 5th Anniversary reward!",read:false},
+  {title:"Bill Reminder",message:"Electricity bill due soon",read:false},
+  {title:"New Feature",message:"Pay at shops using QR",read:true},
+];
+
+function NotifBell({notifications}){
+  const [show,setShow]=useState(false);
+  const unread=notifications.filter(n=>!n.read).length;
+  return(
+    <div style={{position:"relative"}}>
+      <div onClick={()=>setShow(s=>!s)} style={{cursor:"pointer",position:"relative",width:30,height:30,display:"flex",alignItems:"center",justifyContent:"center"}}>
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+          <path d="M10 2C7.2 2 5 4.2 5 7v5l-1.5 2h13L15 12V7c0-2.8-2.2-5-5-5z" stroke="#fff" strokeWidth="1.5" fill="rgba(255,255,255,0.15)"/>
+          <path d="M8 16c0 1.1.9 2 2 2s2-.9 2-2" stroke="#fff" strokeWidth="1.5" fill="none"/>
+        </svg>
+        {unread>0&&<span style={{position:"absolute",top:-2,right:-2,background:RED,color:"#fff",fontSize:8,borderRadius:"50%",width:13,height:13,display:"flex",alignItems:"center",justifyContent:"center",fontWeight:800}}>{unread}</span>}
+      </div>
+      {show&&(
+        <div style={{position:"absolute",right:0,top:34,width:260,background:"#fff",borderRadius:10,boxShadow:"0 6px 24px rgba(0,0,0,0.15)",zIndex:999,overflow:"hidden"}}>
+          <div style={{padding:"9px 12px",background:"#f5f5f5",fontWeight:700,fontSize:12,borderBottom:"1px solid #eee"}}>Notifications</div>
+          {notifications.map((n,i)=>(
+            <div key={i} style={{padding:"9px 12px",borderBottom:"1px solid #f0f0f0",background:n.read?"#fff":"#f0faf0"}}>
+              <div style={{fontSize:12,fontWeight:700,color:TEXT}}>{n.title}</div>
+              <div style={{fontSize:11,color:"#888",marginTop:1}}>{n.message}</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TxHistory({transactions,filter,setFilter}){
+  const filtered=transactions.filter(t=>filter==="all"||t.type===filter);
+  return(
+    <div>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}}>
+        <span style={{fontWeight:700,fontSize:13,color:TEXT}}>Transaction History</span>
+        <div style={{display:"flex",gap:6}}>
+          {[{k:"all",l:"All"},{k:"credit",l:"In"},{k:"debit",l:"Out"}].map(f=>(
+            <button key={f.k} onClick={()=>setFilter(f.k)} style={{padding:"3px 10px",borderRadius:20,border:"none",background:filter===f.k?GREEN:"#eee",color:filter===f.k?"#fff":"#666",fontSize:11,fontWeight:600,cursor:"pointer"}}>{f.l}</button>
+          ))}
+        </div>
+      </div>
+      <div style={{maxHeight:220,overflowY:"auto"}}>
+        {filtered.map(t=>(
+          <div key={t.id} style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"9px 0",borderBottom:"1px solid #f0f0f0"}}>
+            <div style={{display:"flex",alignItems:"center",gap:9}}>
+              <div style={{width:34,height:34,borderRadius:"50%",background:t.type==="credit"?"#e8f5e9":"#fce4e4",display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,flexShrink:0}}>
+                {t.type==="credit"?"↓":"↑"}
+              </div>
+              <div>
+                <div style={{fontWeight:600,fontSize:12,color:TEXT}}>{t.description}</div>
+                <div style={{fontSize:10,color:"#aaa",marginTop:1}}>{t.date} · {t.time}</div>
+              </div>
+            </div>
+            <div style={{fontWeight:800,fontSize:13,color:t.type==="credit"?GREEN:RED,flexShrink:0}}>{t.amount} ETB</div>
+          </div>
+        ))}
+      </div>
+      <div style={{display:"flex",gap:8,marginTop:10}}>
+        <button onClick={()=>alert("Downloading PDF...")} style={{flex:1,padding:"9px",borderRadius:6,border:`1px solid ${GREEN}`,background:"#fff",color:GREEN,fontWeight:600,fontSize:11,cursor:"pointer"}}>📄 Download PDF</button>
+        <button onClick={()=>alert("Sent to email!")} style={{flex:1,padding:"9px",borderRadius:6,border:`1px solid ${BLUE}`,background:"#fff",color:BLUE,fontWeight:600,fontSize:11,cursor:"pointer"}}>📧 Send Email</button>
+      </div>
+    </div>
+  );
+}
+
+function HomeScreen({transactions,onSend,onBill,onAccount,onApps}){
+  const [showBal,setShowBal]=useState(false);
+  const [filter,setFilter]=useState("all");
+  const BALANCE="637,480.25";
+  function svc(a){if(a==="send")onSend();else if(a==="bill")onBill();else alert("Coming soon!");}
+
+  return(
+    <div style={{minHeight:"100vh",background:GRAY,display:"flex",flexDirection:"column"}}>
+      {/* Green header */}
+      <div style={{
+        background:`linear-gradient(175deg,${GREEN} 0%,${DARK_GREEN} 100%)`,
+        borderRadius:"0 0 0 0",
+        position:"relative",overflow:"hidden",paddingBottom:24,
+      }}>
+        {/* wavy circles bg */}
+        <svg style={{position:"absolute",top:0,left:0,opacity:0.12,pointerEvents:"none"}} width="400" height="220" viewBox="0 0 400 220">
+          {[40,80,120,160,200].map(r=><circle key={r} cx="200" cy="110" r={r} fill="none" stroke="#fff" strokeWidth="1"/>)}
+          {[40,80,120].map(r=><circle key={"b"+r} cx="50" cy="50" r={r} fill="none" stroke="#fff" strokeWidth="0.8"/>)}
+        </svg>
+
+        {/* top row */}
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"12px 14px 10px"}}>
+          <div style={{display:"flex",alignItems:"center",gap:10}}>
+            <div style={{width:36,height:36,borderRadius:"50%",background:"rgba(255,255,255,0.2)",display:"flex",alignItems:"center",justifyContent:"center"}}>
+              <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                <circle cx="10" cy="7" r="4" fill="#fff"/>
+                <path d="M2 18c0-4 3.6-7 8-7s8 3 8 7" stroke="#fff" strokeWidth="1.8" fill="none" strokeLinecap="round"/>
+              </svg>
+            </div>
+            <span style={{color:"#fff",fontWeight:600,fontSize:15}}>Selam, Fuad</span>
+          </div>
+          <div style={{display:"flex",gap:14,alignItems:"center"}}>
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" style={{cursor:"pointer"}}>
+              <circle cx="9" cy="9" r="5.5" stroke="#fff" strokeWidth="1.7"/>
+              <path d="M13 13l3.5 3.5" stroke="#fff" strokeWidth="1.7" strokeLinecap="round"/>
+            </svg>
+            <NotifBell notifications={NOTIFS}/>
+            <span style={{color:"#fff",fontSize:12,fontWeight:600,background:"rgba(255,255,255,0.18)",borderRadius:4,padding:"2px 8px"}}>Eng ▾</span>
+          </div>
+        </div>
+
+        {/* Balance */}
+        <div style={{textAlign:"center",padding:"6px 20px 0"}}>
+          <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8,marginBottom:6}}>
+            <span style={{color:"rgba(255,255,255,0.95)",fontSize:15,fontWeight:600}}>Balance (ETB)</span>
+            <span onClick={()=>setShowBal(b=>!b)} style={{cursor:"pointer"}}>
+              {showBal
+                ?<svg width="20" height="20" viewBox="0 0 20 20" fill="none"><ellipse cx="10" cy="10" rx="8" ry="5" stroke="#fff" strokeWidth="1.6"/><circle cx="10" cy="10" r="2.5" fill="#fff"/></svg>
+                :<svg width="20" height="20" viewBox="0 0 20 20" fill="none"><ellipse cx="10" cy="10" rx="8" ry="5" stroke="rgba(255,255,255,0.7)" strokeWidth="1.6"/><line x1="3" y1="3" x2="17" y2="17" stroke="rgba(255,255,255,0.7)" strokeWidth="1.6" strokeLinecap="round"/></svg>
+              }
+            </span>
+          </div>
+          <div style={{fontSize:showBal?40:34,fontWeight:900,color:"#fff",letterSpacing:showBal?-1:6,lineHeight:1,marginBottom:16}}>
+            {showBal?BALANCE:"*******"}
+          </div>
+          <div style={{display:"flex",justifyContent:"space-between",padding:"0 8px"}}>
+            <div>
+              <div style={{display:"flex",alignItems:"center",gap:5}}>
+                <span style={{color:"rgba(255,255,255,0.9)",fontSize:12,fontWeight:600}}>Endekise (ETB)</span>
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><ellipse cx="8" cy="8" rx="6" ry="3.8" stroke="rgba(255,255,255,0.7)" strokeWidth="1.3"/><circle cx="8" cy="8" r="2" fill="rgba(255,255,255,0.7)"/></svg>
+              </div>
+              <div style={{color:"#fff",fontWeight:700,letterSpacing:5,fontSize:16,marginTop:2}}>******</div>
+            </div>
+            <div style={{width:1,background:"rgba(255,255,255,0.3)"}}/>
+            <div style={{textAlign:"right"}}>
+              <div style={{display:"flex",alignItems:"center",justifyContent:"flex-end",gap:5}}>
+                <span style={{color:"rgba(255,255,255,0.9)",fontSize:12,fontWeight:600}}>Reward (ETB)</span>
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><ellipse cx="8" cy="8" rx="6" ry="3.8" stroke="rgba(255,255,255,0.7)" strokeWidth="1.3"/><circle cx="8" cy="8" r="2" fill="rgba(255,255,255,0.7)"/></svg>
+              </div>
+              <div style={{color:"#fff",fontWeight:700,letterSpacing:5,fontSize:16,marginTop:2}}>******</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Orange strip */}
+      <div style={{background:ORANGE,padding:"5px 14px",textAlign:"right",fontSize:11,fontWeight:800,color:"#fff",letterSpacing:0.8}}>
+        ONE APP FOR ALL YOUR NEEDS
+      </div>
+
+      {/* Services */}
+      <div style={{flex:1,overflowY:"auto",padding:"12px 10px"}}>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:8,marginBottom:12}}>
+          {SERVICES.map((s,i)=>(
+            <div key={i} onClick={()=>svc(s.action)} style={{
+              background:"#fff",borderRadius:10,padding:"10px 4px 8px",
+              textAlign:"center",boxShadow:"0 1px 6px rgba(0,0,0,0.07)",
+              cursor:"pointer",position:"relative",minHeight:76,
+              display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",
+            }}>
+              {s.badge&&<div style={{position:"absolute",top:-8,left:"50%",transform:"translateX(-50%)",background:ORANGE,borderRadius:8,padding:"1px 6px",fontSize:8,fontWeight:800,color:"#fff",whiteSpace:"nowrap"}}>{s.badge}</div>}
+              {s.img
+                ?<div style={{width:36,height:36,borderRadius:"50%",background:"#1a3a2a",display:"flex",alignItems:"center",justifyContent:"center",marginBottom:4}}>
+                   <span style={{color:"#fff",fontSize:10,fontWeight:700}}>ZG</span>
+                 </div>
+                :<div style={{fontSize:22,marginBottom:4}}>{s.icon}</div>
+              }
+              <div style={{fontSize:9,fontWeight:600,color:"#333",lineHeight:1.25,whiteSpace:"pre-line"}}>{s.label}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* Transaction history */}
+        <div style={{background:"#fff",borderRadius:12,padding:"14px 12px",marginBottom:12,boxShadow:"0 1px 6px rgba(0,0,0,0.05)"}}>
+          <TxHistory transactions={transactions} filter={filter} setFilter={setFilter}/>
+        </div>
+
+        {/* Promo banner */}
+        <div style={{borderRadius:12,background:`linear-gradient(135deg,#1a7a30,${GREEN})`,padding:"16px",display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:12,position:"relative",overflow:"hidden"}}>
+          <div>
+            <div style={{color:"rgba(255,255,255,0.85)",fontSize:10}}>Above</div>
+            <div style={{color:"#fff",fontWeight:900,fontSize:24,lineHeight:1}}>60 Million</div>
+            <div style={{color:ORANGE,fontWeight:800,fontSize:14}}>ETB</div>
+            <div style={{background:BLUE,borderRadius:6,padding:"3px 10px",marginTop:6,display:"inline-block"}}>
+              <span style={{color:"#fff",fontWeight:800,fontSize:12}}>Prizes!</span>
+            </div>
+          </div>
+          <div style={{fontSize:50}}>🚗</div>
+          <div style={{position:"absolute",right:10,top:8,color:"rgba(255,255,255,0.15)",fontWeight:900,fontSize:24}}>TelePlay</div>
+        </div>
+
+        {/* Scan QR */}
+        <button onClick={()=>alert("QR Scanner")} style={{width:"100%",padding:14,borderRadius:10,border:"none",background:BLUE,color:"#fff",fontSize:15,fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:10,marginBottom:8}}>
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+            <rect x="1" y="1" width="7" height="7" rx="1.2" stroke="#fff" strokeWidth="1.7"/>
+            <rect x="12" y="1" width="7" height="7" rx="1.2" stroke="#fff" strokeWidth="1.7"/>
+            <rect x="1" y="12" width="7" height="7" rx="1.2" stroke="#fff" strokeWidth="1.7"/>
+            <rect x="12" y="12" width="3" height="3" fill="#fff"/><rect x="16" y="16" width="3" height="3" fill="#fff"/>
+            <rect x="12" y="16" width="3" height="3" fill="#fff"/><rect x="16" y="12" width="3" height="3" fill="#fff"/>
+          </svg>
+          Scan QR
+        </button>
+      </div>
+
+      {/* Bottom Nav */}
+      <div style={{display:"flex",background:"#fff",borderTop:"1px solid #e0e0e0",padding:"8px 0 14px",flexShrink:0}}>
+        {[
+          {icon:<svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M3 10L11 3l8 7v9a1 1 0 01-1 1H14v-5h-4v5H4a1 1 0 01-1-1z" stroke={GREEN} strokeWidth="1.6" fill={GREEN} fillOpacity="0.15"/></svg>,l:"Home",a:true,f:null},
+          {icon:<svg width="22" height="22" viewBox="0 0 22 22" fill="none"><rect x="3" y="5" width="16" height="12" rx="2" stroke="#aaa" strokeWidth="1.6"/><path d="M7 9h8M7 13h5" stroke="#aaa" strokeWidth="1.5" strokeLinecap="round"/><circle cx="16" cy="13" r="1.5" fill="#aaa"/></svg>,l:"Payment",a:false,f:onBill},
+          {icon:<svg width="22" height="22" viewBox="0 0 22 22" fill="none"><rect x="3" y="3" width="7" height="7" rx="1.5" stroke="#aaa" strokeWidth="1.6"/><rect x="12" y="3" width="7" height="7" rx="1.5" stroke="#aaa" strokeWidth="1.6"/><rect x="3" y="12" width="7" height="7" rx="1.5" stroke="#aaa" strokeWidth="1.6"/><rect x="12" y="12" width="7" height="7" rx="1.5" stroke="#aaa" strokeWidth="1.6"/></svg>,l:"Apps",a:false,f:onApps},
+          {icon:<svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M4 4h14a1 1 0 011 1v8a1 1 0 01-1 1H8l-4 4V5a1 1 0 011-1z" stroke="#aaa" strokeWidth="1.6" fill="none"/></svg>,l:"Engage",a:false,f:()=>alert("Coming soon")},
+          {icon:<svg width="22" height="22" viewBox="0 0 22 22" fill="none"><circle cx="11" cy="8" r="3.5" stroke="#aaa" strokeWidth="1.6"/><path d="M4 19c0-3.9 3.1-7 7-7s7 3.1 7 7" stroke="#aaa" strokeWidth="1.6" strokeLinecap="round" fill="none"/></svg>,l:"Account",a:false,f:onAccount},
+        ].map((item,i)=>(
+          <div key={i} onClick={item.f} style={{flex:1,textAlign:"center",cursor:"pointer",paddingTop:2}}>
+            <div style={{display:"flex",justifyContent:"center",marginBottom:2}}>{item.icon}</div>
+            <div style={{fontSize:10,fontWeight:item.a?700:400,color:item.a?GREEN:"#999"}}>{item.l}</div>
+            {item.a&&<div style={{width:5,height:5,borderRadius:"50%",background:GREEN,margin:"2px auto 0"}}/>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── APPS SCREEN ───────────────────────────────────────
+const APPS_LIST=[
+  {name:"My Ethiotel",emoji:"📱"},{name:"telebirRemit",emoji:"💱"},{name:"Tele-Online Fixed Service",emoji:"☎️"},
+  {name:"Ethiopian Airlines",emoji:"✈️"},{name:"NID (Fayda) Digital ID",emoji:"🪪"},{name:"Telebireke",emoji:"🎰"},
+  {name:"NID (Fayda) printing",emoji:"🖨️"},{name:"MySitv",emoji:"📺"},{name:"SITOTA",emoji:"🏥"},
+  {name:"E-Services",emoji:"🏛️"},{name:"RIDE",emoji:"🚗"},{name:"Public Transport",emoji:"🚌"},
+  {name:"Hulu beje",emoji:"🏠"},{name:"WebSoprix",emoji:"🛒"},{name:"Zinall",emoji:"💊"},
+  {name:"Digital Equb",emoji:"💰"},{name:"Ashewa",emoji:"🔧"},{name:"Guzo Go",emoji:"🗺️"},
+  {name:"ACT American",emoji:"🎓"},{name:"AfroRead",emoji:"📚"},{name:"SHOFER",emoji:"🚕"},
+  {name:"EDB Ticket Booking",emoji:"🎫"},{name:"teleActive",emoji:"⚡"},{name:"Zemen GEBEYA Dispatcher",emoji:"📦"},
+  {name:"Qeraro",emoji:"🌾"},{name:"Great Bun Jimma",emoji:"☕"},
+];
+
+function AppsScreen({onBack}){
+  return(
+    <div style={{minHeight:"100vh",background:GRAY,display:"flex",flexDirection:"column"}}>
+      <div style={{background:GREEN,padding:"14px 16px",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+        <span style={{color:"#fff",fontSize:18,fontWeight:700}}>Apps</span>
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+          <circle cx="10" cy="10" r="6" stroke="#fff" strokeWidth="1.8"/>
+          <path d="M15 15l4 4" stroke="#fff" strokeWidth="1.8" strokeLinecap="round"/>
+        </svg>
+      </div>
+      <div style={{flex:1,overflowY:"auto",padding:"12px 10px"}}>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10}}>
+          {APPS_LIST.map((app,i)=>(
+            <div key={i} onClick={()=>alert(app.name+" - Coming soon!")} style={{background:"#fff",borderRadius:12,padding:"14px 6px 10px",textAlign:"center",boxShadow:"0 1px 6px rgba(0,0,0,0.07)",cursor:"pointer"}}>
+              <div style={{width:44,height:44,borderRadius:12,background:"#f0faf0",display:"flex",alignItems:"center",justifyContent:"center",margin:"0 auto 8px",fontSize:22}}>
+                {app.emoji}
+              </div>
+              <div style={{fontSize:9.5,fontWeight:600,color:"#333",lineHeight:1.3}}>{app.name}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+      {/* Bottom Nav */}
+      <div style={{display:"flex",background:"#fff",borderTop:"1px solid #e0e0e0",padding:"8px 0 14px"}}>
+        {[
+          {icon:"🏠",l:"Home",a:false,f:onBack},
+          {icon:"💳",l:"Payment",a:false,f:null},
+          {icon:"⚙️",l:"Apps",a:true,f:null},
+          {icon:"💬",l:"Engage",a:false,f:null},
+          {icon:"👤",l:"Account",a:false,f:null},
+        ].map((item,i)=>(
+          <div key={i} onClick={item.f} style={{flex:1,textAlign:"center",cursor:"pointer"}}>
+            <div style={{fontSize:20}}>{item.icon}</div>
+            <div style={{fontSize:10,fontWeight:item.a?700:400,color:item.a?GREEN:"#999"}}>{item.l}</div>
+            {item.a&&<div style={{width:5,height:5,borderRadius:"50%",background:GREEN,margin:"2px auto 0"}}/>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── ACCOUNT SCREEN ────────────────────────────────────
+const ACCOUNT_MENU=[
+  {icon:"🪪",label:"Verify/Upgrade with Fayda (NID)"},
+  {icon:"🔐",label:"Change PIN",action:"pin"},
+  {icon:"🌐",label:"Change Language",right:"English"},
+  {icon:"❓",label:"Security Question"},
+  {icon:"👆",label:"Biometric Authentication"},
+  {icon:"💬",label:"FAQ"},
+  {icon:"📝",label:"Feedback"},
+  {icon:"📞",label:"Contact Us"},
+  {icon:"ℹ️",label:"About"},
+  {icon:"📤",label:"Share"},
+  {icon:"🎟️",label:"My Coupon"},
+];
+
+function AccountScreen({onBack,onLogout}){
+  const [showPin,setShowPin]=useState(false);
+  const [oldPin,setOldPin]=useState("");
+  const [newPin,setNewPin]=useState("");
+  const [confPin,setConfPin]=useState("");
+
+  function changePin(){
+    if(oldPin!=="1234"){alert("❌ Incorrect current PIN");return;}
+    if(newPin!==confPin){alert("❌ PINs do not match");return;}
+    if(newPin.length<4){alert("❌ At least 4 digits");return;}
+    alert("✅ PIN changed!");setShowPin(false);setOldPin("");setNewPin("");setConfPin("");
+  }
+
+  return(
+    <div style={{minHeight:"100vh",background:GRAY,display:"flex",flexDirection:"column"}}>
+      {/* green header */}
+      <div style={{background:GREEN,padding:"14px 16px",display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+        <span style={{color:"#fff",fontSize:18,fontWeight:700}}>Account</span>
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
+          <circle cx="10" cy="10" r="6" stroke="#fff" strokeWidth="1.8"/>
+          <path d="M15 15l4 4" stroke="#fff" strokeWidth="1.8" strokeLinecap="round"/>
+        </svg>
+      </div>
+
+      <div style={{flex:1,overflowY:"auto",padding:"14px 12px"}}>
+        {/* Profile card */}
+        <div style={{background:"#fff",borderRadius:12,padding:"16px",marginBottom:12,boxShadow:"0 1px 6px rgba(0,0,0,0.07)",display:"flex",alignItems:"center",gap:14}}>
+          <div style={{width:54,height:54,borderRadius:"50%",background:GREEN,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
+            <svg width="30" height="30" viewBox="0 0 30 30" fill="none">
+              <circle cx="15" cy="11" r="6" fill="#fff"/>
+              <path d="M4 27c0-6.1 4.9-11 11-11s11 4.9 11 11" stroke="#fff" strokeWidth="2.2" fill="none" strokeLinecap="round"/>
+            </svg>
+          </div>
+          <div style={{flex:1}}>
+            <div style={{fontWeight:800,fontSize:18,color:TEXT}}>Fuad</div>
+            <div style={{display:"flex",alignItems:"center",gap:8,marginTop:3}}>
+              <div style={{background:ORANGE,borderRadius:4,padding:"2px 8px",fontSize:11,fontWeight:700,color:"#fff"}}>Level 3</div>
+              <div style={{fontSize:12,color:"#666"}}>+251998012433</div>
+            </div>
+          </div>
+          <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:4,cursor:"pointer"}}>
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+              <rect x="2" y="2" width="12" height="12" rx="2" stroke={GREEN} strokeWidth="2"/>
+              <rect x="18" y="2" width="12" height="12" rx="2" stroke={GREEN} strokeWidth="2"/>
+              <rect x="2" y="18" width="12" height="12" rx="2" stroke={GREEN} strokeWidth="2"/>
+              <rect x="18" y="18" width="5" height="5" fill={GREEN}/>
+              <rect x="25" y="25" width="5" height="5" fill={GREEN}/>
+            </svg>
+            <span style={{fontSize:9,color:GREEN}}>›</span>
+          </div>
+        </div>
+
+        {/* Menu list */}
+        <div style={{background:"#fff",borderRadius:12,overflow:"hidden",boxShadow:"0 1px 6px rgba(0,0,0,0.07)"}}>
+          {ACCOUNT_MENU.map((item,i)=>(
+            <div key={i}>
+              <div onClick={item.action==="pin"?()=>setShowPin(s=>!s):()=>alert(item.label+" - Coming soon!")}
+                style={{display:"flex",justifyContent:"space-between",alignItems:"center",padding:"14px 16px",borderBottom:"1px solid #f0f0f0",cursor:"pointer",background:"#fff"}}>
+                <div style={{display:"flex",alignItems:"center",gap:12}}>
+                  <div style={{width:32,height:32,borderRadius:"50%",background:"#f0faf0",display:"flex",alignItems:"center",justifyContent:"center",fontSize:16}}>{item.icon}</div>
+                  <span style={{fontSize:14,color:TEXT}}>{item.label}</span>
+                </div>
+                <div style={{display:"flex",alignItems:"center",gap:6}}>
+                  {item.right&&<span style={{fontSize:12,color:"#888"}}>{item.right}</span>}
+                  <span style={{color:"#ccc",fontSize:16}}>›</span>
+                </div>
+              </div>
+              {item.action==="pin"&&showPin&&(
+                <div style={{padding:"14px 16px",background:"#fafafa",borderBottom:"1px solid #f0f0f0"}}>
+                  {[{v:oldPin,sv:setOldPin,ph:"Current PIN"},{v:newPin,sv:setNewPin,ph:"New PIN"},{v:confPin,sv:setConfPin,ph:"Confirm New PIN"}].map(f=>(
+                    <input key={f.ph} type="password" value={f.v} onChange={e=>f.sv(e.target.value)} placeholder={f.ph}
+                      style={{width:"100%",padding:"10px 12px",borderRadius:6,border:"1px solid #ddd",marginBottom:8,fontSize:14}}/>
+                  ))}
+                  <button onClick={changePin} style={{width:"100%",padding:11,borderRadius:6,border:"none",background:GREEN,color:"#fff",fontWeight:700,cursor:"pointer"}}>Update PIN</button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+
+        <button onClick={onLogout} style={{width:"100%",marginTop:16,padding:15,borderRadius:8,border:"none",background:BLUE,color:"#fff",fontWeight:700,fontSize:16,cursor:"pointer"}}>
+          Logout
+        </button>
+      </div>
+
+      {/* Bottom Nav */}
+      <div style={{display:"flex",background:"#fff",borderTop:"1px solid #e0e0e0",padding:"8px 0 14px"}}>
+        {[
+          {icon:"🏠",l:"Home",  a:false,f:onBack},
+          {icon:"💳",l:"Payment",a:false,f:null},
+          {icon:"⚙️",l:"Apps",  a:false,f:null},
+          {icon:"💬",l:"Engage",a:false,f:null},
+          {icon:"👤",l:"Account",a:true, f:null},
+        ].map((item,i)=>(
+          <div key={i} onClick={item.f} style={{flex:1,textAlign:"center",cursor:"pointer"}}>
+            <div style={{fontSize:20}}>{item.icon}</div>
+            <div style={{fontSize:10,fontWeight:item.a?700:400,color:item.a?GREEN:"#999"}}>{item.l}</div>
+            {item.a&&<div style={{width:5,height:5,borderRadius:"50%",background:GREEN,margin:"2px auto 0"}}/>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── SEND MONEY ────────────────────────────────────────
+function SendScreen({onBack,onSuccess}){
+  const [to,setTo]=useState("");
+  const [amount,setAmount]=useState("");
+  const [loading,setLoading]=useState(false);
+  const [mode,setMode]=useState("send");
+  function handle(){
+    if(!to.trim()||!amount.trim()){alert("Please fill all fields");return;}
+    if(mode==="request"){alert("Request of "+amount+" ETB sent to "+to);return;}
+    setLoading(true);
+    setTimeout(()=>{setLoading(false);onSuccess({to,amount,time:nowStr(),ref:txRef()});},1400);
+  }
+  return(
+    <div style={{minHeight:"100vh",background:GRAY,display:"flex",flexDirection:"column"}}>
+      <div style={{background:GREEN,padding:"14px 16px",display:"flex",alignItems:"center",gap:12}}>
+        <button onClick={onBack} style={{background:"rgba(255,255,255,0.2)",border:"none",borderRadius:"50%",width:36,height:36,color:"#fff",fontSize:20,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>←</button>
+        <span style={{color:"#fff",fontSize:17,fontWeight:700}}>Send Money</span>
+      </div>
+      <div style={{padding:16,flex:1}}>
+        <div style={{background:"#fff",borderRadius:12,padding:20,boxShadow:"0 1px 8px rgba(0,0,0,0.07)"}}>
+          <div style={{display:"flex",gap:4,marginBottom:18,padding:"3px",background:"#f2f2f2",borderRadius:8}}>
+            {[{k:"send",l:"📤 Send"},{k:"request",l:"📥 Request"}].map(m=>(
+              <button key={m.k} onClick={()=>setMode(m.k)} style={{flex:1,padding:"9px",borderRadius:6,border:"none",background:mode===m.k?"#fff":"transparent",color:mode===m.k?TEXT:"#888",fontWeight:700,fontSize:13,cursor:"pointer",boxShadow:mode===m.k?"0 1px 6px rgba(0,0,0,0.08)":"none"}}>{m.l}</button>
+            ))}
+          </div>
+          <div style={{marginBottom:14}}>
+            <div style={{fontSize:12,color:"#888",fontWeight:600,marginBottom:5}}>{mode==="send"?"Send To":"Request From"}</div>
+            <input value={to} onChange={e=>setTo(e.target.value)} placeholder="Name or phone number"
+              style={{width:"100%",padding:"12px 14px",borderRadius:8,border:"1px solid #ddd",fontSize:15,color:TEXT}}/>
+          </div>
+          <div style={{marginBottom:22}}>
+            <div style={{fontSize:12,color:"#888",fontWeight:600,marginBottom:5}}>Amount (ETB)</div>
+            <input value={amount} onChange={e=>setAmount(e.target.value)} type="number" placeholder="0.00"
+              style={{width:"100%",padding:"12px 14px",borderRadius:8,border:"1px solid #ddd",fontSize:28,fontWeight:900,color:TEXT}}/>
+          </div>
+          <button onClick={handle} style={{width:"100%",padding:14,borderRadius:8,border:"none",background:loading?"#aaa":GREEN,color:"#fff",fontSize:16,fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:10}}>
+            {loading?<><Spinner/> Sending...</>:(mode==="send"?"Send Money 💸":"Send Request 📩")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── BILL ──────────────────────────────────────────────
+function BillScreen({onBack}){
+  const [billType,setBillType]=useState("");
+  const [amount,setAmount]=useState("");
+  const [loading,setLoading]=useState(false);
+  const bills=[{id:"electric",label:"Electricity",emoji:"⚡"},{id:"water",label:"Water",emoji:"💧"},{id:"internet",label:"Internet",emoji:"🌐"},{id:"tv",label:"Television",emoji:"📺"}];
+  function pay(){
+    if(!billType||!amount){alert("Please select bill and enter amount");return;}
+    setLoading(true);setTimeout(()=>{setLoading(false);alert("✅ "+amount+" ETB paid!");onBack();},1500);
+  }
+  return(
+    <div style={{minHeight:"100vh",background:GRAY,display:"flex",flexDirection:"column"}}>
+      <div style={{background:GREEN,padding:"14px 16px",display:"flex",alignItems:"center",gap:12}}>
+        <button onClick={onBack} style={{background:"rgba(255,255,255,0.2)",border:"none",borderRadius:"50%",width:36,height:36,color:"#fff",fontSize:20,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>←</button>
+        <span style={{color:"#fff",fontSize:17,fontWeight:700}}>Pay Bills</span>
+      </div>
+      <div style={{padding:16,flex:1}}>
+        <div style={{background:"#fff",borderRadius:12,padding:20,boxShadow:"0 1px 8px rgba(0,0,0,0.07)"}}>
+          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:18}}>
+            {bills.map(b=>(
+              <div key={b.id} onClick={()=>setBillType(b.id)} style={{padding:"14px",borderRadius:10,border:billType===b.id?`2px solid ${GREEN}`:"1px solid #eee",textAlign:"center",cursor:"pointer",background:billType===b.id?"#e8f5e9":"#fff"}}>
+                <div style={{fontSize:28}}>{b.emoji}</div>
+                <div style={{fontSize:12,fontWeight:700,marginTop:5,color:TEXT}}>{b.label}</div>
+              </div>
+            ))}
+          </div>
+          <input value={amount} onChange={e=>setAmount(e.target.value)} type="number" placeholder="0.00"
+            style={{width:"100%",padding:"12px 14px",borderRadius:8,border:"1px solid #ddd",fontSize:26,fontWeight:900,color:TEXT,marginBottom:20}}/>
+          <button onClick={pay} style={{width:"100%",padding:14,borderRadius:8,border:"none",background:loading?"#aaa":GREEN,color:"#fff",fontSize:16,fontWeight:700,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",gap:10}}>
+            {loading?<><Spinner/> Processing...</>:"Pay Now ✅"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── SUCCESS ───────────────────────────────────────────
+function SuccessScreen({tx,onFinish}){
+  return(
+    <div style={{minHeight:"100vh",background:"#fff",display:"flex",flexDirection:"column"}}>
+      <div style={{display:"flex",justifyContent:"space-between",padding:"16px 20px 0"}}>
+        <span style={{color:GREEN,fontWeight:700,cursor:"pointer",fontSize:13}}>⬇ Download</span>
+        <span style={{color:GREEN,fontWeight:700,cursor:"pointer",fontSize:13}}>↗ Share</span>
+      </div>
+      <div style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",padding:"22px 26px",animation:"fadeIn 0.4s ease"}}>
+        <div style={{width:72,height:72,borderRadius:"50%",background:GREEN,display:"flex",alignItems:"center",justifyContent:"center",marginBottom:10,boxShadow:"0 8px 24px rgba(100,200,80,0.35)"}}>
+          <svg width="34" height="34" viewBox="0 0 34 34">
+            <polyline points="6,17 14,25 28,9" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
+          </svg>
+        </div>
+        <div style={{color:GREEN,fontSize:17,fontWeight:800,marginBottom:20}}>Successful</div>
+        <div style={{fontSize:42,fontWeight:900,color:TEXT,marginBottom:2}}>-{tx?.amount||"502"}.00</div>
+        <div style={{color:"#888",fontSize:14,marginBottom:28}}>(ETB)</div>
+        <div style={{width:"100%",borderTop:"1px solid #f0f0f0",paddingTop:18}}>
+          {[["Transaction Time:",tx?.time||"—"],["Transaction Type:","Transfer Money"],["Transaction To:",tx?.to||"Amanuel"],["Reference No:",tx?.ref||"—"]].map(([k,v])=>(
+            <div key={k} style={{display:"flex",justifyContent:"space-between",marginBottom:14}}>
+              <span style={{color:"#888",fontSize:12}}>{k}</span>
+              <span style={{color:TEXT,fontSize:12,fontWeight:700,textAlign:"right",maxWidth:"55%"}}>{v}</span>
+            </div>
+          ))}
+        </div>
+        <div style={{width:"100%",borderRadius:14,background:`linear-gradient(135deg,${GREEN},${DARK_GREEN})`,padding:"16px",color:"#fff",marginTop:12}}>
+          <div style={{fontWeight:900,fontSize:15,color:ORANGE}}>telebirr 5th Anniversary 🏆</div>
+          <div style={{background:"rgba(255,255,255,0.2)",borderRadius:6,padding:"4px 10px",display:"inline-block",marginTop:6,fontSize:11,fontWeight:600}}>Play and Win Big Rewards</div>
+          <div style={{fontSize:10,opacity:0.8,marginTop:6}}>Campaign: Feb 10 – May 10, 2026</div>
+          <div style={{fontSize:11,marginTop:8,fontStyle:"italic",opacity:0.9}}>Thank you for being with us 🙏</div>
+        </div>
+      </div>
+      <div style={{padding:"0 18px 30px"}}>
+        <button onClick={onFinish} style={{width:"100%",padding:15,borderRadius:10,border:"none",background:GREEN,color:"#fff",fontSize:16,fontWeight:800,cursor:"pointer"}}>Finished</button>
+      </div>
+    </div>
+  );
+}
+
+// ── ROOT ──────────────────────────────────────────────
+function App(){
+  const [splash,setSplash]=useState(true);
+  const [screen,setScreen]=useState("login");
+  const [tx,setTx]=useState(null);
+  const [txList,setTxList]=useState(MOCK_TX);
+
+  useEffect(()=>{setTimeout(()=>setSplash(false),2400);},[]);
+
+  function handleSuccess(t){
+    const d=new Date(),p=n=>String(n).padStart(2,"0");
+    const dateStr=d.toLocaleString("en-US",{month:"short",day:"numeric"});
+    const timeStr=p(d.getHours())+":"+p(d.getMinutes());
+    setTxList(prev=>[{id:Date.now(),date:dateStr,time:timeStr,description:"Sent to "+t.to,amount:"-"+Number(t.amount).toLocaleString(),type:"debit"},...prev]);
+    setTx(t);setScreen("success");
+  }
+
+  return(
+    <div style={{maxWidth:400,minHeight:"100vh",margin:"0 auto",fontFamily:"'Segoe UI',Arial,sans-serif",background:GRAY,boxShadow:"0 0 40px rgba(0,0,0,0.2)",overflow:"hidden",position:"relative"}}>
+      {splash&&<SplashScreen/>}
+      {screen==="login"  &&<LoginScreen   onLogin={()=>setScreen("home")}/>}
+      {screen==="home"   &&<HomeScreen    transactions={txList} onSend={()=>setScreen("send")} onBill={()=>setScreen("bill")} onAccount={()=>setScreen("account")} onApps={()=>setScreen("apps")}/>}
+      {screen==="send"   &&<SendScreen    onBack={()=>setScreen("home")} onSuccess={handleSuccess}/>}
+      {screen==="success"&&<SuccessScreen tx={tx} onFinish={()=>setScreen("home")}/>}
+      {screen==="bill"   &&<BillScreen    onBack={()=>setScreen("home")}/>}
+      {screen==="account"&&<AccountScreen onBack={()=>setScreen("home")} onLogout={()=>setScreen("login")}/>}
+      {screen==="apps"   &&<AppsScreen    onBack={()=>setScreen("home")}/>}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
